@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/appointment.dart';
 import '../models/user_profile.dart';
+import '../services/app_lock_service.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/session_links.dart';
 import '../widgets/crisis_button.dart';
 import 'ai_support_screen.dart';
+import 'expert_matcher_screen.dart';
 import 'profile_screen.dart';
 import 'session_chat_screen.dart';
 import 'wellness_screen.dart';
@@ -24,6 +26,25 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   int _tabIndex = 0;
   String _searchQuery = '';
   String _selectedSpecialty = 'Tümü';
+  bool _onlyFavorites = false;
+  Set<String> _favExpertIds = {};
+  List<UserProfile> _latestExperts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavs();
+  }
+
+  Future<void> _loadFavs() async {
+    final favs = await AppPreferencesService.getFavoriteExperts();
+    if (mounted) setState(() => _favExpertIds = favs);
+  }
+
+  Future<void> _toggleFav(String uid) async {
+    final updated = await AppPreferencesService.toggleFavoriteExpert(uid);
+    if (mounted) setState(() => _favExpertIds = updated);
+  }
 
   static const _specialties = [
     'Tümü',
@@ -173,30 +194,63 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'Uzman adı veya uzmanlık alanı ara...',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
-            onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  decoration: const InputDecoration(
+                    hintText: 'Uzman adı veya alan ara...',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                  onChanged: (v) => setState(() => _searchQuery = v.trim().toLowerCase()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ExpertMatcherScreen(
+                        experts: _latestExperts,
+                        onBookExpert: _openBookingSheet,
+                      ),
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                ),
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('Eşleştir'),
+              ),
+            ],
           ),
         ),
         SizedBox(
           height: 42,
-          child: ListView.separated(
+          child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
-            itemCount: _specialties.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, idx) {
-              final spec = _specialties[idx];
-              final selected = _selectedSpecialty == spec;
-              return ChoiceChip(
-                label: Text(spec),
-                selected: selected,
-                onSelected: (_) => setState(() => _selectedSpecialty = spec),
-              );
-            },
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  label: Text('❤️ Favoriler (${_favExpertIds.length})'),
+                  selected: _onlyFavorites,
+                  onSelected: (v) => setState(() => _onlyFavorites = v),
+                ),
+              ),
+              for (final spec in _specialties)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(spec),
+                    selected: _selectedSpecialty == spec,
+                    onSelected: (_) => setState(() => _selectedSpecialty = spec),
+                  ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 8),
@@ -208,14 +262,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
               final allExperts = snapshot.data ?? [];
+              _latestExperts = allExperts;
               final filtered = allExperts.where((e) {
+                final matchesFav = !_onlyFavorites || _favExpertIds.contains(e.uid);
                 final matchesQuery = _searchQuery.isEmpty ||
                     e.adSoyad.toLowerCase().contains(_searchQuery) ||
                     e.uzmanlik.toLowerCase().contains(_searchQuery) ||
                     e.biyografi.toLowerCase().contains(_searchQuery);
                 final matchesSpec = _selectedSpecialty == 'Tümü' ||
                     e.uzmanlik.toLowerCase().contains(_selectedSpecialty.toLowerCase());
-                return matchesQuery && matchesSpec;
+                return matchesFav && matchesQuery && matchesSpec;
               }).toList();
 
               if (filtered.isEmpty) {
@@ -362,6 +418,16 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                   ],
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: 'Favorilere Ekle',
+                  onPressed: () => _toggleFav(expert.uid),
+                  icon: Icon(
+                    _favExpertIds.contains(expert.uid)
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: _favExpertIds.contains(expert.uid) ? AppTheme.danger : AppTheme.textMuted,
+                  ),
+                ),
                 FilledButton.icon(
                   onPressed: () => _openBookingSheet(expert),
                   icon: const Icon(Icons.event_available_rounded, size: 18),

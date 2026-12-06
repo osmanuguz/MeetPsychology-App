@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../models/user_profile.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import 'guides_screen.dart';
+import 'safety_plan_screen.dart';
 import 'self_assessment_screen.dart';
 
 class WellnessScreen extends StatefulWidget {
@@ -460,6 +463,50 @@ class _WellnessScreenState extends State<WellnessScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 10),
+        // Psychoeducation Guides Library
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            leading: CircleAvatar(
+              radius: 24,
+              backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
+              child: const Icon(Icons.menu_book_rounded, color: AppTheme.primary),
+            ),
+            title: const Text('📚 Psikoeğitim Kütüphanesi', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text(
+              'Kaygı, sağlıklı sınırlar, uyku hijyeni ve ilk seans hazırlık rehberleri.',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const GuidesScreen()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Personal Safety Plan & Gratitude Journal
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            leading: CircleAvatar(
+              radius: 24,
+              backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
+              child: const Icon(Icons.health_and_safety_rounded, color: AppTheme.primary),
+            ),
+            title: const Text('🆘 Güvenlik Planı & 📓 Şükran Günlüğü', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text(
+              'Kişisel sakinleşme kartınız, güvendiğiniz yakınınız ve iyi anılar arşivi.',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SafetyAndGratitudeScreen()),
+            ),
+          ),
+        ),
         const SizedBox(height: 14),
         const Text(
           '📊 Haftalık Duygu Grafiğim & Kayıtlarım',
@@ -505,8 +552,30 @@ class _WellnessScreenState extends State<WellnessScreen> {
                           children: [
                             const Text('Son 7 Kayıt Eğilimi', style: TextStyle(fontWeight: FontWeight.w800)),
                             Text(
-                              'Ortalama: ${avg.toStringAsFixed(1)} / 5.0',
+                              'Ort: ${avg.toStringAsFixed(1)}/5',
                               style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.primary),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                final summary = recent7
+                                    .map((l) => '${l['tarih']}: ${l['puan']}/5 (${l['etiket']})')
+                                    .join('\n');
+                                Clipboard.setData(
+                                  ClipboardData(
+                                    text: 'MeetPsychology Son 7 Gün Duygu Özeti (Ort: ${avg.toStringAsFixed(1)}/5):\n$summary',
+                                  ),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('📄 7 günlük duygu özeti kopyalandı — uzmanınızla paylaşabilirsiniz!')),
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.copy_rounded, size: 15),
+                              label: const Text('Özeti Kopyala', style: TextStyle(fontSize: 11.5)),
                             ),
                           ],
                         ),

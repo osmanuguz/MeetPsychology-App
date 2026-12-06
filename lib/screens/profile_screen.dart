@@ -233,6 +233,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     if (mounted) setState(() => _reminderOn = v);
                   },
                 ),
+                const Divider(height: 1),
+                ValueListenableBuilder<String>(
+                  valueListenable: AppPreferencesService.lang,
+                  builder: (_, currentLang, _) => ListTile(
+                    leading: const Icon(Icons.language_rounded, color: AppTheme.primary),
+                    title: const Text('Uygulama Dili', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(currentLang == 'en' ? 'English' : 'Türkçe', style: const TextStyle(fontSize: 12)),
+                    trailing: SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'tr', label: Text('TR')),
+                        ButtonSegment(value: 'en', label: Text('EN')),
+                      ],
+                      selected: {currentLang},
+                      onSelectionChanged: (s) async {
+                        await AppPreferencesService.setLanguage(s.first);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              s.first == 'en' ? 'Language preference saved: English' : 'Dil tercihi kaydedildi: Türkçe',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

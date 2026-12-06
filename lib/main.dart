@@ -7,6 +7,7 @@ import 'screens/client_home_screen.dart';
 import 'screens/expert_home_screen.dart';
 import 'screens/landing_screen.dart';
 import 'screens/splash_onboarding_screen.dart';
+import 'services/app_lock_service.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 
@@ -15,6 +16,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await AppPreferencesService.loadLanguage();
   runApp(const MeetPsychologyApp());
 }
 

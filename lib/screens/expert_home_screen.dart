@@ -122,6 +122,48 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
                 _statCard('Tamamlanan', doneCount, const Color(0xFF1E4E8C)),
               ],
             ),
+            const SizedBox(height: 10),
+            // Expert Earnings & Performance Summary Card
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                gradient: AppTheme.aiBannerGradient,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '💼 Tahmini Seans Geliri',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '₺${doneCount * widget.profile.ucret}',
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '⭐ ${widget.profile.ortalamaPuan.toStringAsFixed(1)} / 5.0',
+                        style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                      Text(
+                        '${widget.profile.degerlendirmeSayisi} değerlendirme',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
