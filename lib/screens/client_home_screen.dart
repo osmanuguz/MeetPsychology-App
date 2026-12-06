@@ -124,7 +124,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
             itemCount: _specialties.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, idx) {
               final spec = _specialties[idx];
               final selected = _selectedSpecialty == spec;
@@ -410,6 +410,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               );
                               if (!ctx.mounted) return;
                               Navigator.pop(ctx);
+                              if (!mounted) return;
                               setState(() => _tabIndex = 1);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
@@ -418,7 +419,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                               );
                             } catch (e) {
                               setModalState(() => submitting = false);
-                              if (!ctx.mounted) return;
+                              if (!mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Hata oluştu: $e')),
                               );
@@ -624,6 +625,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                 await _firestore.rateAppointment(appt: appt, stars: selectedStars);
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Değerlendirmeniz kaydedildi. Teşekkürler!')),
                 );

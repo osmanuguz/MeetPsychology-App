@@ -155,7 +155,7 @@ class _AiSupportScreenState extends State<AiSupportScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
             itemCount: _quickPrompts.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, idx) => ActionChip(
               label: Text(_quickPrompts[idx], style: const TextStyle(fontSize: 12)),
               onPressed: () => _send(_quickPrompts[idx]),

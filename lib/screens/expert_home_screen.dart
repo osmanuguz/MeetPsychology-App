@@ -316,6 +316,7 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
                         );
                         if (!ctx.mounted) return;
                         Navigator.pop(ctx);
+                        if (!mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Özel klinik not kaydedildi.')),
                         );
