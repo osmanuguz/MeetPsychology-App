@@ -55,8 +55,15 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_tabIndex]),
+        title: Row(
+          children: [
+            const MeetBrandMark(size: 32),
+            const SizedBox(width: 10),
+            Text(titles[_tabIndex]),
+          ],
+        ),
         actions: const [
+          ThemeToggleButton(),
           CrisisSupportButton(),
           SizedBox(width: 4),
         ],
@@ -108,8 +115,63 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   Widget _buildExpertsTab() {
     return Column(
       children: [
+        // Website .ai-banner burgundy gradient card
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: AppTheme.aiBannerGradient,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withValues(alpha: 0.18),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '7/24 Psikolojik Ön-Destek AI',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Seans öncesi düşüncelerini düzenlemek için hemen konuş.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              ElevatedButton(
+                onPressed: () => setState(() => _tabIndex = 3),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppTheme.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+                child: const Text('Sohbete Başla'),
+              ),
+            ],
+          ),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Uzman adı veya uzmanlık alanı ara...',

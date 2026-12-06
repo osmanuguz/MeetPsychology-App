@@ -249,12 +249,21 @@ class _WellnessScreenState extends State<WellnessScreen> {
                   duration: const Duration(milliseconds: 900),
                   curve: Curves.easeInOut,
                   child: Container(
-                    width: 130,
-                    height: 130,
+                    width: 152,
+                    height: 152,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppTheme.primary.withValues(alpha: 0.14),
-                      border: Border.all(color: AppTheme.primary, width: 3),
+                      gradient: const RadialGradient(
+                        center: Alignment(-0.35, -0.35),
+                        colors: [AppTheme.primaryLight, AppTheme.primary],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.primary.withValues(alpha: 0.28),
+                          blurRadius: 32,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -262,14 +271,17 @@ class _WellnessScreenState extends State<WellnessScreen> {
                         Text(
                           _breathingActive ? '$_secondsLeft' : '4-7-8',
                           style: const TextStyle(
-                            fontSize: 30,
+                            fontSize: 32,
                             fontWeight: FontWeight.w900,
-                            color: AppTheme.primaryDark,
+                            color: Colors.white,
                           ),
                         ),
                         Text(
                           _breathingActive ? 'saniye' : 'hazır',
-                          style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: 12.5,
+                          ),
                         ),
                       ],
                     ),

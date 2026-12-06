@@ -25,8 +25,15 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
     final titles = ['Uzman Paneli', 'Profilim'];
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_tabIndex]),
+        title: Row(
+          children: [
+            const MeetBrandMark(size: 32),
+            const SizedBox(width: 10),
+            Text(titles[_tabIndex]),
+          ],
+        ),
         actions: const [
+          ThemeToggleButton(),
           CrisisSupportButton(),
           SizedBox(width: 4),
         ],

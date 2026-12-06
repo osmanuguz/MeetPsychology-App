@@ -3,9 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'firebase_options.dart';
 import 'models/user_profile.dart';
-import 'screens/auth_screen.dart';
 import 'screens/client_home_screen.dart';
 import 'screens/expert_home_screen.dart';
+import 'screens/landing_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 
@@ -22,11 +22,18 @@ class MeetPsychologyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MeetPsychology',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const _AuthGate(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.mode,
+      builder: (_, themeMode, _) {
+        return MaterialApp(
+          title: 'MeetPsychology',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
+          home: const _AuthGate(),
+        );
+      },
     );
   }
 }
@@ -49,7 +56,7 @@ class _AuthGate extends StatelessWidget {
 
         final user = authSnap.data;
         if (user == null) {
-          return const AuthScreen();
+          return const LandingScreen();
         }
 
         return StreamBuilder<UserProfile?>(
