@@ -29,6 +29,8 @@ class AuthService {
     String uzmanlik = '',
   }) async {
     final provider = GoogleAuthProvider();
+    provider.addScope('email');
+    provider.addScope('profile');
     provider.setCustomParameters({'prompt': 'select_account'});
 
     final cred = kIsWeb

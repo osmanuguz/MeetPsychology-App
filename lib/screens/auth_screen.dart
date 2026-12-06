@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -49,6 +50,30 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
+  String _friendlyAuthError(Object e) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'account-exists-with-different-credential':
+          return 'Bu e-posta adresi daha önce E-posta/Şifre ile kayıt edilmiş. Lütfen e-posta ve şifrenizle giriş yapın.';
+        case 'invalid-credential':
+        case 'wrong-password':
+          return 'E-posta veya şifre hatalı.';
+        case 'user-not-found':
+          return 'Bu e-posta ile kayıtlı hesap bulunamadı.';
+        case 'email-already-in-use':
+          return 'Bu e-posta adresi zaten kullanımda.';
+        case 'network-request-failed':
+          return 'İnternet bağlantınızı kontrol edin.';
+        case 'web-context-canceled':
+        case 'canceled':
+          return 'Google girişi iptal edildi.';
+        default:
+          return '${e.message ?? e.code} (${e.code})';
+      }
+    }
+    return e.toString().replaceAll('Exception: ', '');
+  }
+
   Future<void> _submit() async {
     setState(() {
       _error = null;
@@ -89,7 +114,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'İşlem başarısız: ${e.toString().replaceAll('Exception: ', '')}');
+      setState(() => _error = 'İşlem başarısız: ${_friendlyAuthError(e)}');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -129,7 +154,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = 'Google ile giriş başarısız: $e');
+      setState(() => _error = 'Google ile giriş başarısız: ${_friendlyAuthError(e)}');
     } finally {
       if (mounted) setState(() => _loading = false);
     }

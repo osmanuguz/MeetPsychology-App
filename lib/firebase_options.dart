@@ -23,13 +23,12 @@ class DefaultFirebaseOptions {
     storageBucket: 'meetpsychology-dd7bf.firebasestorage.app',
   );
 
-  // Android / iOS buildlerinde `flutterfire configure` çalıştırılırsa platform appId'leri otomatik güncellenir;
-  // şimdilik aynı Firebase projesiyle (meetpsychology-dd7bf) doğrudan çalışır.
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCCTFjLZbFugDK3NZ-aL0XNFwjGwjENNog',
-    appId: '1:1002599979494:web:08b52b0f28da9f34cf9e27',
+    appId: '1:1002599979494:android:cce968261389f48dcf9e27',
     messagingSenderId: '1002599979494',
     projectId: 'meetpsychology-dd7bf',
+    authDomain: 'meetpsychology-dd7bf.firebaseapp.com',
     storageBucket: 'meetpsychology-dd7bf.firebasestorage.app',
   );
 
