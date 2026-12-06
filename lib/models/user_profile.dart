@@ -6,7 +6,7 @@ class UserProfile {
   final String uzmanlik;
   final String biyografi;
   final int ucret;
-  final String onayDurumu;
+  final String status; // aktif | onayli | sinav_bekliyor | bekliyor | reddedildi
   final double ortalamaPuan;
   final int degerlendirmeSayisi;
 
@@ -18,10 +18,12 @@ class UserProfile {
     this.uzmanlik = 'Klinik Psikoloji',
     this.biyografi = '',
     this.ucret = 950,
-    this.onayDurumu = 'onayli',
+    this.status = 'aktif',
     this.ortalamaPuan = 5.0,
     this.degerlendirmeSayisi = 0,
   });
+
+  String get onayDurumu => status;
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> map) {
     return UserProfile(
@@ -30,10 +32,12 @@ class UserProfile {
       email: (map['email'] ?? '').toString(),
       role: (map['role'] ?? 'danisan').toString(),
       uzmanlik: (map['uzmanlik'] ?? 'Klinik Psikoloji').toString(),
-      biyografi: (map['biyografi'] ?? '').toString(),
+      biyografi: (map['biyografi'] ?? map['hakkinda'] ?? '').toString(),
       ucret: (map['ucret'] is num) ? (map['ucret'] as num).toInt() : 950,
-      onayDurumu: (map['onayDurumu'] ?? 'onayli').toString(),
-      ortalamaPuan: (map['ortalamaPuan'] is num) ? (map['ortalamaPuan'] as num).toDouble() : 5.0,
+      status: (map['status'] ?? map['onayDurumu'] ?? 'aktif').toString(),
+      ortalamaPuan: (map['ortalamaPuan'] is num)
+          ? (map['ortalamaPuan'] as num).toDouble()
+          : 5.0,
       degerlendirmeSayisi: (map['degerlendirmeSayisi'] is num)
           ? (map['degerlendirmeSayisi'] as num).toInt()
           : 0,

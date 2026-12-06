@@ -29,11 +29,11 @@ class _WellnessScreenState extends State<WellnessScreen> {
   int _completedCycles = 0;
 
   static const _moodOptions = [
-    (score: 1, label: 'Çok Zorlanıyorum', emoji: '😣'),
-    (score: 2, label: 'Kaygılı / Yorgun', emoji: '😟'),
-    (score: 3, label: 'Dengeli', emoji: '😐'),
+    (score: 1, label: 'Çok Kötü', emoji: '😞'),
+    (score: 2, label: 'Durgun', emoji: '😕'),
+    (score: 3, label: 'Normal', emoji: '😐'),
     (score: 4, label: 'İyi', emoji: '🙂'),
-    (score: 5, label: 'Harika', emoji: '😊'),
+    (score: 5, label: 'Harika', emoji: '😄'),
   ];
 
   static const _breathPhases = [
@@ -89,8 +89,10 @@ class _WellnessScreenState extends State<WellnessScreen> {
       final moodObj = _moodOptions.firstWhere((m) => m.score == _selectedMood);
       await _firestore.saveMoodLog(
         clientUid: widget.profile.uid,
+        clientName: widget.profile.adSoyad,
         dateKey: dateKey,
         moodScore: moodObj.score,
+        moodEmoji: moodObj.emoji,
         moodLabel: moodObj.label,
         note: _noteCtrl.text,
         shareWithExpert: _shareWithExpert,

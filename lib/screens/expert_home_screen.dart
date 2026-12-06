@@ -319,6 +319,7 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
                         await _firestore.savePrivateExpertNote(
                           expertUid: widget.profile.uid,
                           clientUid: appt.danisanId,
+                          clientName: appt.danisanAd,
                           content: ctrl.text,
                         );
                         if (!ctx.mounted) return;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
 import '../services/firestore_service.dart';
@@ -17,6 +18,7 @@ class _AiSupportScreenState extends State<AiSupportScreen> {
   final _scrollCtrl = ScrollController();
 
   List<Map<String, String>> _messages = [];
+  StreamSubscription<List<Map<String, String>>>? _chatSub;
   bool _loading = true;
   bool _sending = false;
 
@@ -30,45 +32,50 @@ class _AiSupportScreenState extends State<AiSupportScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _subscribeHistory();
   }
 
   @override
   void dispose() {
+    _chatSub?.cancel();
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadHistory() async {
-    try {
-      final saved = await _firestore.loadAiChat(widget.profile.uid);
-      if (!mounted) return;
-      setState(() {
-        _messages = saved.isNotEmpty
-            ? saved
-            : [
-                {
-                  'role': 'assistant',
-                  'text':
-                      'Merhaba ${widget.profile.adSoyad.split(' ').first}, ben MeetPsychology 7/24 ön destek asistanıyım. Klinik tanı koymam ama düşüncelerini düzenlemene, sakinleşmene ve uzman seansına hazırlanmana yardımcı olabilirim. Şu an aklından neler geçiyor?',
-                },
-              ];
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _messages = [
-          {
-            'role': 'assistant',
-            'text':
-                'Merhaba, ben MeetPsychology ön destek asistanıyım. Şu an nasıl hissediyorsun?',
-          },
-        ];
-        _loading = false;
-      });
-    }
+  void _subscribeHistory() {
+    _chatSub = _firestore.watchAiChat(widget.profile.uid).listen(
+      (saved) {
+        if (!mounted) return;
+        setState(() {
+          _messages = saved.isNotEmpty
+              ? saved
+              : [
+                  {
+                    'role': 'assistant',
+                    'text':
+                        'Merhaba ${widget.profile.adSoyad.split(' ').first}, ben MeetPsychology 7/24 ön destek asistanıyım. Klinik tanı koymam ama düşüncelerini düzenlemene, sakinleşmene ve uzman seansına hazırlanmana yardımcı olabilirim. Şu an aklından neler geçiyor?',
+                  },
+                ];
+          _loading = false;
+        });
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() {
+          if (_messages.isEmpty) {
+            _messages = [
+              {
+                'role': 'assistant',
+                'text':
+                    'Merhaba, ben MeetPsychology ön destek asistanıyım. Şu an nasıl hissediyorsun?',
+              },
+            ];
+          }
+          _loading = false;
+        });
+      },
+    );
   }
 
   String _generateReply(String text) {

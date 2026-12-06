@@ -39,6 +39,7 @@ class _SessionChatScreenState extends State<SessionChatScreen> {
         apptId: widget.appointment.id,
         senderId: widget.currentUser.uid,
         senderName: widget.currentUser.adSoyad,
+        senderRole: widget.currentUser.role,
         text: text,
       );
     } catch (e) {

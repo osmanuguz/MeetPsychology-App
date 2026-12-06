@@ -95,6 +95,46 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _googleAuth() async {
+    setState(() {
+      _error = null;
+      _info = null;
+    });
+
+    if (!_isLogin) {
+      if (!_kvkkAccepted || !_consentAccepted) {
+        setState(
+          () => _error =
+              'Google ile kayıt olmak için KVKK ve Açık Rıza onaylarını işaretlemelisiniz.',
+        );
+        return;
+      }
+      if (_role == 'uzman' && _specCtrl.text.trim().isEmpty) {
+        setState(
+          () => _error =
+              'Psikolog / Yardımcı kaydı için Ünvan / Uzmanlık alanını doldurmalısınız.',
+        );
+        return;
+      }
+    }
+
+    setState(() => _loading = true);
+    try {
+      await _auth.signInWithGoogle(
+        role: _role,
+        uzmanlik: _specCtrl.text.trim(),
+      );
+      if (mounted && widget.showBackButton && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Google ile giriş başarısız: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   Future<void> _resetPassword() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty) {
@@ -348,6 +388,23 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
                           : Text(_isLogin ? 'Giriş Yap' : 'Kayıt Ol'),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: Divider(color: borderColor)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text('veya', style: TextStyle(fontSize: 12, color: muted)),
+                        ),
+                        Expanded(child: Divider(color: borderColor)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _loading ? null : _googleAuth,
+                      icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                      label: Text(_isLogin ? 'Google ile Giriş Yap' : 'Google ile Kayıt Ol'),
                     ),
                     const SizedBox(height: 14),
                     Row(

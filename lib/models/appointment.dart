@@ -24,17 +24,18 @@ class Appointment {
   });
 
   factory Appointment.fromMap(String id, Map<String, dynamic> map) {
+    final rawRating = map['danisanPuani'] ?? map['puan'];
     return Appointment(
       id: id,
       danisanId: (map['danisanId'] ?? '').toString(),
-      danisanAd: (map['danisanAd'] ?? 'Danışan').toString(),
+      danisanAd: (map['danisanAdi'] ?? map['danisanAd'] ?? 'Danışan').toString(),
       uzmanId: (map['uzmanId'] ?? '').toString(),
-      uzmanAd: (map['uzmanAd'] ?? 'Uzman').toString(),
+      uzmanAd: (map['uzmanAdi'] ?? map['uzmanAd'] ?? 'Uzman').toString(),
       tarih: (map['tarih'] ?? '').toString(),
       saat: (map['saat'] ?? '').toString(),
-      durum: (map['durum'] ?? 'bekliyor').toString(),
+      durum: (map['status'] ?? map['durum'] ?? 'bekliyor').toString(),
       not: (map['not'] ?? '').toString(),
-      puan: map['puan'] is num ? (map['puan'] as num).toInt() : null,
+      puan: rawRating is num ? rawRating.toInt() : null,
     );
   }
 }

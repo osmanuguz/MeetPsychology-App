@@ -12,7 +12,7 @@ class FirestoreService {
         .snapshots()
         .map((snap) => snap.docs
             .map((d) => UserProfile.fromMap(d.id, d.data()))
-            .where((u) => u.onayDurumu != 'reddedildi')
+            .where((u) => u.status != 'reddedildi')
             .toList());
   }
 
@@ -47,28 +47,37 @@ class FirestoreService {
     required String saat,
     String not = '',
   }) async {
+    // Web ClientDashboard.jsx ile birebir ayni alan adlari
     await _db.collection('appointments').add({
       'danisanId': client.uid,
-      'danisanAd': client.adSoyad,
+      'danisanAdi': client.adSoyad,
+      'danisanEmail': client.email,
       'uzmanId': expert.uid,
-      'uzmanAd': expert.adSoyad,
+      'uzmanAdi': expert.adSoyad,
+      'uzmanEmail': expert.email,
+      'uzmanlik': expert.uzmanlik,
       'tarih': tarih,
       'saat': saat,
-      'durum': 'bekliyor',
       'not': not.trim(),
-      'createdAt': FieldValue.serverTimestamp(),
+      'status': 'bekliyor',
+      'olusturulmaTarihi': DateTime.now().toIso8601String(),
     });
   }
 
   Future<void> updateAppointmentStatus(String apptId, String status) async {
-    await _db.collection('appointments').doc(apptId).update({'durum': status});
+    await _db.collection('appointments').doc(apptId).update({
+      'status': status,
+    });
   }
 
   Future<void> rateAppointment({
     required Appointment appt,
     required int stars,
   }) async {
-    await _db.collection('appointments').doc(appt.id).update({'puan': stars});
+    await _db.collection('appointments').doc(appt.id).update({
+      'danisanPuani': stars,
+      'puan': stars,
+    });
     final expertRef = _db.collection('users').doc(appt.uzmanId);
     final snap = await expertRef.get();
     if (snap.exists && snap.data() != null) {
@@ -98,11 +107,13 @@ class FirestoreService {
     required String apptId,
     required String senderId,
     required String senderName,
+    required String senderRole,
     required String text,
   }) async {
     await _db.collection('appointments').doc(apptId).collection('messages').add({
       'senderId': senderId,
       'senderName': senderName,
+      'senderRole': senderRole,
       'text': text.trim(),
       'createdAt': FieldValue.serverTimestamp(),
     });
@@ -110,21 +121,26 @@ class FirestoreService {
 
   Future<void> saveMoodLog({
     required String clientUid,
+    required String clientName,
     required String dateKey,
     required int moodScore,
+    required String moodEmoji,
     required String moodLabel,
     required String note,
     required bool shareWithExpert,
   }) async {
+    // Web MoodTracker.jsx ile birebir ayni belge ID ve alan adlari
     final docId = '${clientUid}_$dateKey';
     await _db.collection('moodLogs').doc(docId).set({
       'danisanId': clientUid,
+      'danisanAdi': clientName,
       'tarih': dateKey,
       'puan': moodScore,
+      'emoji': moodEmoji,
       'etiket': moodLabel,
       'not': note.trim(),
       'uzmanlaPaylas': shareWithExpert,
-      'updatedAt': FieldValue.serverTimestamp(),
+      'guncellenmeTarihi': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
 
@@ -143,39 +159,46 @@ class FirestoreService {
   Future<String> getPrivateExpertNote(String expertUid, String clientUid) async {
     final doc = await _db.collection('privateExpertNotes').doc('${expertUid}_$clientUid').get();
     if (!doc.exists || doc.data() == null) return '';
-    return (doc.data()!['icerik'] ?? '').toString();
+    return (doc.data()!['notMetni'] ?? doc.data()!['icerik'] ?? '').toString();
   }
 
   Future<void> savePrivateExpertNote({
     required String expertUid,
     required String clientUid,
+    required String clientName,
     required String content,
   }) async {
+    // Web ExpertDashboard.jsx ile birebir ayni belge ID ve alan adlari
     await _db.collection('privateExpertNotes').doc('${expertUid}_$clientUid').set({
       'uzmanId': expertUid,
       'danisanId': clientUid,
-      'icerik': content.trim(),
-      'updatedAt': FieldValue.serverTimestamp(),
+      'danisanAdi': clientName,
+      'notMetni': content.trim(),
+      'guncellenmeTarihi': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
 
-  Future<List<Map<String, String>>> loadAiChat(String uid) async {
-    final doc = await _db.collection('aiChats').doc(uid).get();
-    if (!doc.exists || doc.data() == null) return [];
-    final raw = doc.data()!['messages'];
-    if (raw is! List) return [];
-    return raw
-        .whereType<Map>()
-        .map((m) => {
-              'role': (m['role'] ?? 'assistant').toString(),
-              'text': (m['text'] ?? '').toString(),
-            })
-        .toList();
+  Stream<List<Map<String, String>>> watchAiChat(String uid) {
+    return _db.collection('aiChats').doc(uid).snapshots().map((doc) {
+      if (!doc.exists || doc.data() == null) return <Map<String, String>>[];
+      final raw = doc.data()!['messages'];
+      if (raw is! List) return <Map<String, String>>[];
+      return raw
+          .whereType<Map>()
+          .map((m) => {
+                'role': (m['role'] ?? 'assistant').toString(),
+                'text': (m['text'] ?? m['content'] ?? '').toString(),
+              })
+          .where((m) => (m['text'] ?? '').isNotEmpty)
+          .toList();
+    });
   }
 
   Future<void> saveAiChat(String uid, List<Map<String, String>> messages) async {
+    final trimmed = messages.length > 60 ? messages.sublist(messages.length - 60) : messages;
     await _db.collection('aiChats').doc(uid).set({
-      'messages': messages.take(40).toList(),
+      'uid': uid,
+      'messages': trimmed,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
