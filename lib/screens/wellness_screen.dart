@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../models/user_profile.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import 'self_assessment_screen.dart';
 
 class WellnessScreen extends StatefulWidget {
   final UserProfile profile;
@@ -28,6 +29,14 @@ class _WellnessScreenState extends State<WellnessScreen> {
   int _secondsLeft = 4;
   int _completedCycles = 0;
 
+  // Guided Meditation & Focus Timer
+  Timer? _medTimer;
+  bool _medActive = false;
+  int _medMinutes = 3;
+  int _medSecondsLeft = 180;
+  String _medAmbient = '🌧️ Yağmur Sesi';
+  static const _ambientOptions = ['🌧️ Yağmur Sesi', '🌲 Orman Esintisi', '🌙 Gece Sessizliği'];
+
   static const _moodOptions = [
     (score: 1, label: 'Çok Kötü', emoji: '😞'),
     (score: 2, label: 'Durgun', emoji: '😕'),
@@ -45,8 +54,36 @@ class _WellnessScreenState extends State<WellnessScreen> {
   @override
   void dispose() {
     _breathTimer?.cancel();
+    _medTimer?.cancel();
     _noteCtrl.dispose();
     super.dispose();
+  }
+
+  void _toggleMeditation() {
+    if (_medActive) {
+      _medTimer?.cancel();
+      setState(() => _medActive = false);
+      return;
+    }
+    setState(() {
+      _medActive = true;
+      if (_medSecondsLeft <= 0) _medSecondsLeft = _medMinutes * 60;
+    });
+    _medTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_medSecondsLeft <= 1) {
+        _medTimer?.cancel();
+        setState(() {
+          _medActive = false;
+          _medSecondsLeft = _medMinutes * 60;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('🎧 Meditasyon seansı tamamlandı! Harika bir mola verdiniz.')),
+        );
+      } else {
+        setState(() => _medSecondsLeft--);
+      }
+    });
   }
 
   void _toggleBreathing() {
@@ -342,8 +379,90 @@ class _WellnessScreenState extends State<WellnessScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        // Guided Meditation & Ambient Focus Timer
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '🎧 Rehberli Meditasyon & Rahatlama',
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: AppTheme.primaryDark),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: _ambientOptions.map((amb) {
+                    return ChoiceChip(
+                      label: Text(amb, style: const TextStyle(fontSize: 12)),
+                      selected: _medAmbient == amb,
+                      onSelected: (_) => setState(() => _medAmbient = amb),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final m in [3, 5, 10])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('$m dk'),
+                          selected: _medMinutes == m,
+                          onSelected: _medActive
+                              ? null
+                              : (_) => setState(() {
+                                    _medMinutes = m;
+                                    _medSecondsLeft = m * 60;
+                                  }),
+                        ),
+                      ),
+                    const Spacer(),
+                    Text(
+                      '${(_medSecondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_medSecondsLeft % 60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppTheme.primary),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _toggleMeditation,
+                    icon: Icon(_medActive ? Icons.pause_rounded : Icons.self_improvement_rounded),
+                    label: Text(_medActive ? 'Duraklat ($_medAmbient)' : 'Meditasyonu Başlat'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Self-Assessment Psychological Scales Card
+        Card(
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(16),
+            leading: CircleAvatar(
+              radius: 24,
+              backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
+              child: const Icon(Icons.assignment_turned_in_rounded, color: AppTheme.primary),
+            ),
+            title: const Text('📝 Öz-Değerlendirme Testleri', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: const Text(
+              'Stres, kaygı farkındalığı ve uyku kalitesi ölçekleriyle kendinizi değerlendirin.',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SelfAssessmentScreen()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         const Text(
-          'Son Duygu Kayıtlarım',
+          '📊 Haftalık Duygu Grafiğim & Kayıtlarım',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -366,33 +485,80 @@ class _WellnessScreenState extends State<WellnessScreen> {
                 ),
               );
             }
+            final recent7 = logs.take(7).toList().reversed.toList();
+            final avg = recent7.fold<double>(
+                  0,
+                  (sum, l) => sum + ((l['puan'] is num) ? (l['puan'] as num).toDouble() : 3.0),
+                ) /
+                recent7.length;
             return Column(
-              children: logs.take(7).map((log) {
-                final score = (log['puan'] is num) ? (log['puan'] as num).toInt() : 3;
-                final emoji = _moodOptions
-                    .firstWhere((m) => m.score == score, orElse: () => _moodOptions[2])
-                    .emoji;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Text(emoji, style: const TextStyle(fontSize: 26)),
-                    title: Text(
-                      '${log['etiket'] ?? 'Kayıt'} (${log['tarih'] ?? ''})',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                    subtitle: (log['not'] ?? '').toString().isNotEmpty
-                        ? Text((log['not'] ?? '').toString())
-                        : null,
-                    trailing: Text(
-                      '$score/5',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primary,
-                      ),
+              children: [
+                Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Son 7 Kayıt Eğilimi', style: TextStyle(fontWeight: FontWeight.w800)),
+                            Text(
+                              'Ortalama: ${avg.toStringAsFixed(1)} / 5.0',
+                              style: const TextStyle(fontWeight: FontWeight.w800, color: AppTheme.primary),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 110,
+                          width: double.infinity,
+                          child: CustomPaint(
+                            painter: _MoodChartPainter(
+                              scores: recent7
+                                  .map((l) => (l['puan'] is num) ? (l['puan'] as num).toDouble() : 3.0)
+                                  .toList(),
+                              labels: recent7
+                                  .map((l) {
+                                    final t = (l['tarih'] ?? '').toString();
+                                    return t.length >= 10 ? t.substring(5, 10) : t;
+                                  })
+                                  .toList(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              }).toList(),
+                ),
+                ...logs.take(7).map((log) {
+                  final score = (log['puan'] is num) ? (log['puan'] as num).toInt() : 3;
+                  final emoji = _moodOptions
+                      .firstWhere((m) => m.score == score, orElse: () => _moodOptions[2])
+                      .emoji;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      title: Text(
+                        '${log['etiket'] ?? 'Kayıt'} (${log['tarih'] ?? ''})',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      subtitle: (log['not'] ?? '').toString().isNotEmpty
+                          ? Text((log['not'] ?? '').toString())
+                          : null,
+                      trailing: Text(
+                        '$score/5',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
             );
           },
         ),
@@ -431,4 +597,64 @@ class _WellnessScreenState extends State<WellnessScreen> {
       ),
     );
   }
+}
+
+class _MoodChartPainter extends CustomPainter {
+  final List<double> scores;
+  final List<String> labels;
+  _MoodChartPainter({required this.scores, required this.labels});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (scores.isEmpty) return;
+    final chartH = size.height - 22;
+    final gridPaint = Paint()
+      ..color = const Color(0xFFE5DDD4)
+      ..strokeWidth = 1;
+
+    for (int i = 1; i <= 5; i++) {
+      final y = chartH - ((i - 1) / 4) * (chartH - 12) - 6;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    final pts = <Offset>[];
+    final stepX = scores.length == 1 ? 0.0 : (size.width - 28) / (scores.length - 1);
+    for (int i = 0; i < scores.length; i++) {
+      final x = scores.length == 1 ? size.width * 0.5 : 14 + i * stepX;
+      final clamped = scores[i].clamp(1.0, 5.0);
+      final y = chartH - ((clamped - 1) / 4) * (chartH - 12) - 6;
+      pts.add(Offset(x, y));
+    }
+
+    if (pts.length >= 2) {
+      final linePaint = Paint()
+        ..color = AppTheme.primary
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+      for (int i = 1; i < pts.length; i++) {
+        path.lineTo(pts[i].dx, pts[i].dy);
+      }
+      canvas.drawPath(path, linePaint);
+    }
+
+    final dotPaint = Paint()..color = AppTheme.primary;
+    final innerDot = Paint()..color = Colors.white;
+    for (int i = 0; i < pts.length; i++) {
+      canvas.drawCircle(pts[i], 5.5, dotPaint);
+      canvas.drawCircle(pts[i], 2.5, innerDot);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: labels[i],
+          style: const TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(pts[i].dx - tp.width * 0.5, size.height - 14));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MoodChartPainter oldDelegate) => oldDelegate.scores != scores;
 }

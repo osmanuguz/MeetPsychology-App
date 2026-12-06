@@ -6,6 +6,7 @@ import 'models/user_profile.dart';
 import 'screens/client_home_screen.dart';
 import 'screens/expert_home_screen.dart';
 import 'screens/landing_screen.dart';
+import 'screens/splash_onboarding_screen.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 
@@ -31,7 +32,7 @@ class MeetPsychologyApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: themeMode,
-          home: const _AuthGate(),
+          home: const BrandedSplashGate(child: _AuthGate()),
         );
       },
     );

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/user_profile.dart';
+import '../services/app_lock_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'pin_lock_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final UserProfile profile;
@@ -18,6 +20,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _bioCtrl;
   late final TextEditingController _feeCtrl;
   bool _saving = false;
+  bool _hasPin = false;
+  bool _reminderOn = true;
 
   @override
   void initState() {
@@ -26,6 +30,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _specCtrl = TextEditingController(text: widget.profile.uzmanlik);
     _bioCtrl = TextEditingController(text: widget.profile.biyografi);
     _feeCtrl = TextEditingController(text: widget.profile.ucret.toString());
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final pin = await AppPreferencesService.getPin();
+    final rem = await AppPreferencesService.isReminderEnabled();
+    if (!mounted) return;
+    setState(() {
+      _hasPin = pin != null;
+      _reminderOn = rem;
+    });
+  }
+
+  Future<void> _togglePin(bool enable) async {
+    if (!enable) {
+      await AppPreferencesService.setPin(null);
+      if (!mounted) return;
+      setState(() => _hasPin = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PIN gizlilik kilidi kapatıldı.')),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => PinLockScreen(
+          isSetupMode: true,
+          onUnlocked: () => Navigator.pop(ctx),
+        ),
+      ),
+    );
+    await _loadPrefs();
   }
 
   @override
@@ -164,6 +201,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outline_rounded, color: AppTheme.primary),
+                  title: const Text('Gizlilik PIN Kilidi', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    _hasPin ? '4 haneli PIN koruması aktif' : 'Duygu günlüğü ve sohbetler için PIN koy',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  value: _hasPin,
+                  onChanged: _togglePin,
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined, color: AppTheme.primary),
+                  title: const Text('Seans & Günlük Hatırlatıcı', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Yaklaşan seanslar ve günlük iyi oluş hatırlatması', style: TextStyle(fontSize: 12)),
+                  value: _reminderOn,
+                  onChanged: (v) async {
+                    await AppPreferencesService.setReminderEnabled(v);
+                    if (mounted) setState(() => _reminderOn = v);
+                  },
                 ),
               ],
             ),

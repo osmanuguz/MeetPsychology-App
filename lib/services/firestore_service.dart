@@ -73,10 +73,12 @@ class FirestoreService {
   Future<void> rateAppointment({
     required Appointment appt,
     required int stars,
+    String yorum = '',
   }) async {
     await _db.collection('appointments').doc(appt.id).update({
       'danisanPuani': stars,
       'puan': stars,
+      if (yorum.trim().isNotEmpty) 'danisanYorumu': yorum.trim(),
     });
     final expertRef = _db.collection('users').doc(appt.uzmanId);
     final snap = await expertRef.get();
@@ -153,6 +155,17 @@ class FirestoreService {
       final list = s.docs.map((d) => {'id': d.id, ...d.data()}).toList();
       list.sort((a, b) => (b['tarih'] ?? '').toString().compareTo((a['tarih'] ?? '').toString()));
       return list;
+    });
+  }
+
+  Future<void> submitExpertExamResult({
+    required String uid,
+    required int score,
+    required bool passed,
+  }) async {
+    await _db.collection('users').doc(uid).update({
+      'sinavPuani': score,
+      'status': passed ? 'aktif' : 'sinav_bekliyor',
     });
   }
 

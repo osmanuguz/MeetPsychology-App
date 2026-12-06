@@ -4,6 +4,7 @@ import '../models/appointment.dart';
 import '../models/user_profile.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/session_links.dart';
 import '../widgets/crisis_button.dart';
 import 'ai_support_screen.dart';
 import 'profile_screen.dart';
@@ -611,8 +612,20 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (canChat)
+                if (appt.durum == 'onaylandi')
                   FilledButton.icon(
+                    onPressed: () => openVideoSession(appt),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    label: const Text('Görüntülü Seans'),
+                  ),
+                if (appt.durum == 'onaylandi')
+                  OutlinedButton.icon(
+                    onPressed: () => openGoogleCalendarEvent(appt),
+                    icon: const Icon(Icons.event_rounded, size: 17),
+                    label: const Text('Takvime Ekle'),
+                  ),
+                if (canChat)
+                  OutlinedButton.icon(
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -631,7 +644,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                   OutlinedButton.icon(
                     onPressed: () => _openRatingDialog(appt),
                     icon: const Icon(Icons.star_outline_rounded, size: 18),
-                    label: const Text('Puanla'),
+                    label: const Text('Puanla & Yorum'),
                   ),
                 if (canCancel)
                   TextButton.icon(
@@ -651,6 +664,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
 
   void _openRatingDialog(Appointment appt) {
     int selectedStars = 5;
+    final commentCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -660,7 +674,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('Seans deneyiminizi 1 ile 5 arasında puanlayın:'),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(5, (i) {
@@ -675,6 +689,14 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
                   );
                 }),
               ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: commentCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: 'Kısa yorumunuz (isteğe bağlı)...',
+                ),
+              ),
             ],
           ),
           actions: [
@@ -684,7 +706,11 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
             ),
             FilledButton(
               onPressed: () async {
-                await _firestore.rateAppointment(appt: appt, stars: selectedStars);
+                await _firestore.rateAppointment(
+                  appt: appt,
+                  stars: selectedStars,
+                  yorum: commentCtrl.text,
+                );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
                 if (!mounted) return;

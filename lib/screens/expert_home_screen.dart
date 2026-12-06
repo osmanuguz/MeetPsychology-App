@@ -3,7 +3,9 @@ import '../models/appointment.dart';
 import '../models/user_profile.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/session_links.dart';
 import '../widgets/crisis_button.dart';
+import 'expert_exam_screen.dart';
 import 'profile_screen.dart';
 import 'session_chat_screen.dart';
 
@@ -83,18 +85,32 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            if (widget.profile.onayDurumu == 'bekliyor')
+            if (widget.profile.onayDurumu == 'bekliyor' || widget.profile.status == 'sinav_bekliyor')
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF4DE),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: const Color(0xFFEBD097)),
                 ),
-                child: const Text(
-                  'Uzman hesabınız inceleme sürecindedir. Profil bilgilerinizi Profil sekmesinden güncelleyebilirsiniz.',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF8A5800)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '🩺 Uzman Onay Sınavı Bekliyor: Yeterlilik sınavını mobil uygulamadan tamamlayarak hesabınızı hemen aktif edebilirsiniz.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF8A5800), fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => ExpertExamScreen(profile: widget.profile)),
+                      ),
+                      icon: const Icon(Icons.quiz_rounded, size: 18),
+                      label: const Text('Yeterlilik Sınavını Çöz'),
+                    ),
+                  ],
                 ),
               ),
             Row(
@@ -229,12 +245,18 @@ class _ExpertHomeScreenState extends State<ExpertHomeScreen> {
                     label: const Text('Reddet', style: TextStyle(color: AppTheme.danger)),
                   ),
                 ],
-                if (appt.durum == 'onaylandi')
+                if (appt.durum == 'onaylandi') ...[
                   FilledButton.icon(
+                    onPressed: () => openVideoSession(appt),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    label: const Text('Görüntülü Seans'),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () => _firestore.updateAppointmentStatus(appt.id, 'tamamlandi'),
                     icon: const Icon(Icons.task_alt_rounded, size: 18),
-                    label: const Text('Seansı Tamamla'),
+                    label: const Text('Tamamla'),
                   ),
+                ],
                 if (appt.durum == 'onaylandi' || appt.durum == 'tamamlandi')
                   OutlinedButton.icon(
                     onPressed: () {
