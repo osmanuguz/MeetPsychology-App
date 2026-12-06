@@ -169,6 +169,55 @@ class FirestoreService {
     });
   }
 
+  Future<List<String>> getFavoriteExperts(String uid) async {
+    final snap = await _db.collection('users').doc(uid).get();
+    final list = snap.data()?['favoriUzmanlar'];
+    if (list is List) return list.map((e) => e.toString()).toList();
+    return [];
+  }
+
+  Future<void> setFavoriteExperts(String uid, List<String> ids) async {
+    await _db.collection('users').doc(uid).set(
+      {'favoriUzmanlar': ids},
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<Map<String, String>> getSafetyPlan(String uid) async {
+    final snap = await _db.collection('users').doc(uid).get();
+    final raw = snap.data()?['safetyPlan'];
+    if (raw is Map) {
+      return raw.map((k, v) => MapEntry(k.toString(), v.toString()));
+    }
+    return {};
+  }
+
+  Future<void> saveSafetyPlan(String uid, Map<String, String> plan) async {
+    await _db.collection('users').doc(uid).set(
+      {'safetyPlan': plan},
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<List<Map<String, String>>> getGratitudeLogs(String uid) async {
+    final snap = await _db.collection('users').doc(uid).get();
+    final raw = snap.data()?['gratitudeLogs'];
+    if (raw is List) {
+      return raw
+          .whereType<Map>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString())))
+          .toList();
+    }
+    return [];
+  }
+
+  Future<void> saveGratitudeLogs(String uid, List<Map<String, String>> logs) async {
+    await _db.collection('users').doc(uid).set(
+      {'gratitudeLogs': logs.take(30).toList()},
+      SetOptions(merge: true),
+    );
+  }
+
   Future<String> getPrivateExpertNote(String expertUid, String clientUid) async {
     final doc = await _db.collection('privateExpertNotes').doc('${expertUid}_$clientUid').get();
     if (!doc.exists || doc.data() == null) return '';

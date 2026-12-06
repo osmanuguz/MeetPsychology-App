@@ -37,13 +37,21 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
   }
 
   Future<void> _loadFavs() async {
-    final favs = await AppPreferencesService.getFavoriteExperts();
-    if (mounted) setState(() => _favExpertIds = favs);
+    final localFavs = await AppPreferencesService.getFavoriteExperts();
+    Set<String> merged = {...localFavs};
+    try {
+      final remote = await _firestore.getFavoriteExperts(widget.profile.uid);
+      merged.addAll(remote);
+    } catch (_) {}
+    if (mounted) setState(() => _favExpertIds = merged);
   }
 
   Future<void> _toggleFav(String uid) async {
     final updated = await AppPreferencesService.toggleFavoriteExpert(uid);
     if (mounted) setState(() => _favExpertIds = updated);
+    try {
+      await _firestore.setFavoriteExperts(widget.profile.uid, updated.toList());
+    } catch (_) {}
   }
 
   static const _specialties = [

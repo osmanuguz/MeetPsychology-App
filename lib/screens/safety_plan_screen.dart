@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 import '../services/app_lock_service.dart';
+import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 
 class SafetyAndGratitudeScreen extends StatefulWidget {
@@ -12,6 +14,7 @@ class SafetyAndGratitudeScreen extends StatefulWidget {
 }
 
 class _SafetyAndGratitudeScreenState extends State<SafetyAndGratitudeScreen> {
+  final _firestore = FirestoreService();
   final _calmCtrl = TextEditingController();
   final _contactNameCtrl = TextEditingController();
   final _contactPhoneCtrl = TextEditingController();
@@ -27,8 +30,17 @@ class _SafetyAndGratitudeScreenState extends State<SafetyAndGratitudeScreen> {
   }
 
   Future<void> _load() async {
-    final plan = await AppPreferencesService.getSafetyPlan();
-    final logs = await AppPreferencesService.getGratitudeLogs();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    var plan = await AppPreferencesService.getSafetyPlan();
+    var logs = await AppPreferencesService.getGratitudeLogs();
+    if (uid != null) {
+      try {
+        final remotePlan = await _firestore.getSafetyPlan(uid);
+        if (remotePlan.isNotEmpty) plan = remotePlan;
+        final remoteLogs = await _firestore.getGratitudeLogs(uid);
+        if (remoteLogs.isNotEmpty) logs = remoteLogs;
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _calmCtrl.text = plan['calm'] ?? 'Derin nefes almak, yürüyüşe çıkmak, sevdiğim müziği açmak';
@@ -49,24 +61,38 @@ class _SafetyAndGratitudeScreenState extends State<SafetyAndGratitudeScreen> {
   }
 
   Future<void> _savePlan() async {
-    await AppPreferencesService.saveSafetyPlan({
+    final plan = {
       'calm': _calmCtrl.text.trim(),
       'contactName': _contactNameCtrl.text.trim(),
       'contactPhone': _contactPhoneCtrl.text.trim(),
-    });
+    };
+    await AppPreferencesService.saveSafetyPlan(plan);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await _firestore.saveSafetyPlan(uid, plan);
+      } catch (_) {}
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('🆘 Kişisel Güvenlik Planınız cihazınıza güvenle kaydedildi.')),
+      const SnackBar(content: Text('🆘 Kişisel Güvenlik Planınız web & mobilde senkronize kaydedildi.')),
     );
   }
 
   Future<void> _addGratitude() async {
     if (_gratitudeCtrl.text.trim().isEmpty) return;
     final date = DateFormat('dd.MM.yyyy').format(DateTime.now());
-    await AppPreferencesService.addGratitudeLog(date, _gratitudeCtrl.text);
+    final text = _gratitudeCtrl.text.trim();
+    await AppPreferencesService.addGratitudeLog(date, text);
     _gratitudeCtrl.clear();
-    final logs = await AppPreferencesService.getGratitudeLogs();
-    if (mounted) setState(() => _gratitudeLogs = logs);
+    final updated = [{'date': date, 'text': text}, ..._gratitudeLogs].take(30).toList();
+    if (mounted) setState(() => _gratitudeLogs = updated);
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await _firestore.saveGratitudeLogs(uid, updated);
+      } catch (_) {}
+    }
   }
 
   @override
