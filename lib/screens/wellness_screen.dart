@@ -1,0 +1,420 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/user_profile.dart';
+import '../services/firestore_service.dart';
+import '../theme/app_theme.dart';
+
+class WellnessScreen extends StatefulWidget {
+  final UserProfile profile;
+  const WellnessScreen({super.key, required this.profile});
+
+  @override
+  State<WellnessScreen> createState() => _WellnessScreenState();
+}
+
+class _WellnessScreenState extends State<WellnessScreen> {
+  final _firestore = FirestoreService();
+  final _noteCtrl = TextEditingController();
+
+  int _selectedMood = 4;
+  bool _shareWithExpert = true;
+  bool _savingMood = false;
+
+  // 4-7-8 Breathing Timer
+  Timer? _breathTimer;
+  bool _breathingActive = false;
+  int _phaseIndex = 0; // 0: Inhale 4s, 1: Hold 7s, 2: Exhale 8s
+  int _secondsLeft = 4;
+  int _completedCycles = 0;
+
+  static const _moodOptions = [
+    (score: 1, label: 'Çok Zorlanıyorum', emoji: '😣'),
+    (score: 2, label: 'Kaygılı / Yorgun', emoji: '😟'),
+    (score: 3, label: 'Dengeli', emoji: '😐'),
+    (score: 4, label: 'İyi', emoji: '🙂'),
+    (score: 5, label: 'Harika', emoji: '😊'),
+  ];
+
+  static const _breathPhases = [
+    (title: 'Burnundan Yavaşça Nefes Al', seconds: 4, scale: 1.15),
+    (title: 'Nefesini Tut', seconds: 7, scale: 1.15),
+    (title: 'Ağzından Yavaşça Ver', seconds: 8, scale: 0.85),
+  ];
+
+  @override
+  void dispose() {
+    _breathTimer?.cancel();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  void _toggleBreathing() {
+    if (_breathingActive) {
+      _breathTimer?.cancel();
+      setState(() {
+        _breathingActive = false;
+        _phaseIndex = 0;
+        _secondsLeft = _breathPhases[0].seconds;
+      });
+      return;
+    }
+
+    setState(() {
+      _breathingActive = true;
+      _phaseIndex = 0;
+      _secondsLeft = _breathPhases[0].seconds;
+    });
+
+    _breathTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_secondsLeft > 1) {
+          _secondsLeft--;
+        } else {
+          _phaseIndex = (_phaseIndex + 1) % _breathPhases.length;
+          if (_phaseIndex == 0) {
+            _completedCycles++;
+          }
+          _secondsLeft = _breathPhases[_phaseIndex].seconds;
+        }
+      });
+    });
+  }
+
+  Future<void> _saveMood() async {
+    setState(() => _savingMood = true);
+    try {
+      final dateKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final moodObj = _moodOptions.firstWhere((m) => m.score == _selectedMood);
+      await _firestore.saveMoodLog(
+        clientUid: widget.profile.uid,
+        dateKey: dateKey,
+        moodScore: moodObj.score,
+        moodLabel: moodObj.label,
+        note: _noteCtrl.text,
+        shareWithExpert: _shareWithExpert,
+      );
+      _noteCtrl.clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bugünkü duygu günlüğünüz kaydedildi.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kaydedilemedi: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingMood = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentPhase = _breathPhases[_phaseIndex];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Günlük Duygu Günlüğü',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primaryDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Bugün kendinizi nasıl hissediyorsunuz?',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: _moodOptions.map((m) {
+                    final selected = _selectedMood == m.score;
+                    return Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedMood = m.score),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppTheme.primary.withValues(alpha: 0.14)
+                                : const Color(0xFFF6F4EE),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? AppTheme.primary : Colors.transparent,
+                              width: 1.8,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(m.emoji, style: const TextStyle(fontSize: 24)),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${m.score}/5',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                  color: selected ? AppTheme.primaryDark : Colors.grey.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    _moodOptions.firstWhere((m) => m.score == _selectedMood).label,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Kısa notunuz (isteğe bağlı)',
+                    hintText: 'Bugünü etkileyen düşünceler veya olaylar...',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Uzmanımla paylaş',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
+                  value: _shareWithExpert,
+                  onChanged: (v) => setState(() => _shareWithExpert = v),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _savingMood ? null : _saveMood,
+                    icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                    label: Text(_savingMood ? 'Kaydediliyor...' : 'Bugünü Kaydet'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.air_rounded, color: AppTheme.primary),
+                    SizedBox(width: 8),
+                    Text(
+                      '4-7-8 Nefes Egzersizi',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sinir sistemini sakinleştirmek için 4 sn nefes al, 7 sn tut, 8 sn yavaşça ver.',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                ),
+                const SizedBox(height: 18),
+                AnimatedScale(
+                  scale: _breathingActive ? currentPhase.scale : 1.0,
+                  duration: const Duration(milliseconds: 900),
+                  curve: Curves.easeInOut,
+                  child: Container(
+                    width: 130,
+                    height: 130,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppTheme.primary.withValues(alpha: 0.14),
+                      border: Border.all(color: AppTheme.primary, width: 3),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _breathingActive ? '$_secondsLeft' : '4-7-8',
+                          style: const TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.primaryDark,
+                          ),
+                        ),
+                        Text(
+                          _breathingActive ? 'saniye' : 'hazır',
+                          style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _breathingActive ? currentPhase.title : 'Başlamak için butona dokunun',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppTheme.primaryDark,
+                  ),
+                ),
+                if (_completedCycles > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tamamlanan döngü: $_completedCycles',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: _toggleBreathing,
+                  icon: Icon(_breathingActive ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                  label: Text(_breathingActive ? 'Durdur' : 'Egzersizi Başlat'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '5-4-3-2-1 Topraklanma Tekniği',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primaryDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _groundingRow('5', 'Etrafında görebildiğin 5 nesneyi adlandır.'),
+                _groundingRow('4', 'Dokunabildiğin 4 farklı yüzeyi hisset.'),
+                _groundingRow('3', 'Duyabildiğin 3 farklı sese odaklan.'),
+                _groundingRow('2', 'Alabildiğin 2 kokuyu fark et.'),
+                _groundingRow('1', 'Ağzındaki 1 tadı veya derin bir nefesi hisset.'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Son Duygu Kayıtlarım',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _firestore.watchMoodLogs(widget.profile.uid),
+          builder: (context, snapshot) {
+            final logs = snapshot.data ?? [];
+            if (logs.isEmpty) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Henüz kayıt yok. Yukarıdan ilk duygu kaydınızı ekleyebilirsiniz.',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                ),
+              );
+            }
+            return Column(
+              children: logs.take(7).map((log) {
+                final score = (log['puan'] is num) ? (log['puan'] as num).toInt() : 3;
+                final emoji = _moodOptions
+                    .firstWhere((m) => m.score == score, orElse: () => _moodOptions[2])
+                    .emoji;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: Text(emoji, style: const TextStyle(fontSize: 26)),
+                    title: Text(
+                      '${log['etiket'] ?? 'Kayıt'} (${log['tarih'] ?? ''})',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    subtitle: (log['not'] ?? '').toString().isNotEmpty
+                        ? Text((log['not'] ?? '').toString())
+                        : null,
+                    trailing: Text(
+                      '$score/5',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _groundingRow(String number, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppTheme.primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              number,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: AppTheme.primaryDark,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontSize: 13.5, height: 1.3)),
+          ),
+        ],
+      ),
+    );
+  }
+}
