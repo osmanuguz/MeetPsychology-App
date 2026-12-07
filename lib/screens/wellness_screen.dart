@@ -20,10 +20,92 @@ class WellnessScreen extends StatefulWidget {
 class _WellnessScreenState extends State<WellnessScreen> {
   final _firestore = FirestoreService();
   final _noteCtrl = TextEditingController();
+  final _newHabitCtrl = TextEditingController();
 
   int _selectedMood = 4;
   bool _shareWithExpert = true;
   bool _savingMood = false;
+
+  // İyi Oluş Panosu & Günlük Alışkanlık Takip Sistemi
+  List<String> _habits = [
+    '💧 8 Bardak Su İçtim',
+    '🚶 20 dk Yürüyüş / Hareket',
+    '🧘 Nefes veya Meditasyon Yaptım',
+    '📵 Yatmadan 45 dk Ekransız',
+    '📓 Duygu Günlüğümü Yazdım',
+  ];
+  Set<String> _todayCompleted = {};
+  int _streakDays = 1;
+  bool _boardLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWellnessBoard();
+  }
+
+  String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+  Future<void> _loadWellnessBoard() async {
+    try {
+      final board = await _firestore.getWellnessBoard(widget.profile.uid);
+      if (!mounted) return;
+      final savedHabits = board['habits'];
+      final byDate = board['completedByDate'];
+      setState(() {
+        if (savedHabits is List && savedHabits.isNotEmpty) {
+          _habits = savedHabits.map((e) => e.toString()).toList();
+        }
+        if (byDate is Map && byDate[_todayKey] is List) {
+          _todayCompleted = (byDate[_todayKey] as List).map((e) => e.toString()).toSet();
+        }
+        if (byDate is Map) {
+          _streakDays = byDate.values.where((v) => v is List && v.isNotEmpty).length;
+          if (_streakDays == 0) _streakDays = 1;
+        }
+        _boardLoaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _boardLoaded = true);
+    }
+  }
+
+  Future<void> _persistWellnessBoard() async {
+    try {
+      final existing = await _firestore.getWellnessBoard(widget.profile.uid);
+      final byDate = existing['completedByDate'] is Map
+          ? Map<String, dynamic>.from(existing['completedByDate'] as Map)
+          : <String, dynamic>{};
+      byDate[_todayKey] = _todayCompleted.toList();
+      await _firestore.saveWellnessBoard(widget.profile.uid, {
+        'habits': _habits,
+        'completedByDate': byDate,
+        'updatedAt': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  void _toggleHabit(String h) {
+    setState(() {
+      if (_todayCompleted.contains(h)) {
+        _todayCompleted.remove(h);
+      } else {
+        _todayCompleted.add(h);
+      }
+    });
+    _persistWellnessBoard();
+  }
+
+  void _addCustomHabit() {
+    final text = _newHabitCtrl.text.trim();
+    if (text.isEmpty) return;
+    final label = text.startsWith('✨') ? text : '✨ $text';
+    if (!_habits.contains(label)) {
+      setState(() => _habits.add(label));
+      _persistWellnessBoard();
+    }
+    _newHabitCtrl.clear();
+  }
 
   // 4-7-8 Breathing Timer
   Timer? _breathTimer;
@@ -59,6 +141,7 @@ class _WellnessScreenState extends State<WellnessScreen> {
     _breathTimer?.cancel();
     _medTimer?.cancel();
     _noteCtrl.dispose();
+    _newHabitCtrl.dispose();
     super.dispose();
   }
 
@@ -155,9 +238,140 @@ class _WellnessScreenState extends State<WellnessScreen> {
   @override
   Widget build(BuildContext context) {
     final currentPhase = _breathPhases[_phaseIndex];
+    final totalH = _habits.isEmpty ? 1 : _habits.length;
+    final doneH = _habits.where(_todayCompleted.contains).length;
+    final pct = doneH / totalH;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
+        // İYİ OLUŞ PANOSU & GÜNLÜK ALIŞKANLIK TAKİP SİSTEMİ
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        '📋 İyi Oluş Panosu & Takip',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primaryDark,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '🔥 $_streakDays Gün Seri',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Bugünkü Hedefler: $doneH / ${_habits.length}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '%${(pct * 100).round()}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 9,
+                  borderRadius: BorderRadius.circular(99),
+                  color: pct >= 1.0 ? AppTheme.successText : AppTheme.primary,
+                ),
+                const SizedBox(height: 10),
+                if (!_boardLoaded)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                else
+                  ..._habits.map((h) {
+                    final checked = _todayCompleted.contains(h);
+                    return CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: checked,
+                      onChanged: (_) => _toggleHabit(h),
+                      title: Text(
+                        h,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          decoration: checked ? TextDecoration.lineThrough : null,
+                          color: checked ? AppTheme.textMuted : null,
+                        ),
+                      ),
+                      secondary: _habits.length > 3
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 17),
+                              onPressed: () {
+                                setState(() {
+                                  _habits.remove(h);
+                                  _todayCompleted.remove(h);
+                                });
+                                _persistWellnessBoard();
+                              },
+                            )
+                          : null,
+                    );
+                  }),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _newHabitCtrl,
+                        onSubmitted: (_) => _addCustomHabit(),
+                        decoration: const InputDecoration(
+                          hintText: 'Yeni günlük hedef ekle (ör: 10 sayfa kitap)',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _addCustomHabit,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      child: const Text('+ Ekle'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

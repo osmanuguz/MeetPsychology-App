@@ -218,6 +218,20 @@ class FirestoreService {
     );
   }
 
+  Future<Map<String, dynamic>> getWellnessBoard(String uid) async {
+    final snap = await _db.collection('users').doc(uid).get();
+    final raw = snap.data()?['wellnessBoard'];
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return {};
+  }
+
+  Future<void> saveWellnessBoard(String uid, Map<String, dynamic> board) async {
+    await _db.collection('users').doc(uid).set(
+      {'wellnessBoard': board},
+      SetOptions(merge: true),
+    );
+  }
+
   Future<String> getPrivateExpertNote(String expertUid, String clientUid) async {
     final doc = await _db.collection('privateExpertNotes').doc('${expertUid}_$clientUid').get();
     if (!doc.exists || doc.data() == null) return '';
